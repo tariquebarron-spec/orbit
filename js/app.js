@@ -143,8 +143,7 @@ function startSetup() {
     try {
       await llm.setProvider(providerId);
       await llm.setKey(providerId, k);
-      const ok = await llm.testConnection();
-      if (!ok) throw new Error('The key did not work.');
+      await llm.testConnection();   // throws with the provider's own message
     } catch (e) {
       err.textContent = String(e.message || e).slice(0, 180);
       err.hidden = false;
@@ -856,8 +855,10 @@ async function wireSettings() {
   $('#testKeyBtn').onclick = async () => {
     $('#keyStatus').textContent = 'Testing…';
     try {
-      const ok = await llm.testConnection();
-      $('#keyStatus').textContent = ok ? 'Connected.' : 'Replied, but not as expected.';
+      const r = await llm.testConnection();
+      $('#keyStatus').textContent = r.sample
+        ? `Connected. It replied: "${r.sample}"`
+        : 'Connected.';
     } catch (e) {
       $('#keyStatus').textContent = String(e.message || e).slice(0, 220);
     }

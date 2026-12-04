@@ -164,6 +164,7 @@ function normalizeAnthropic(data) {
 
 function normalizeOpenAI(data) {
   const msg = data.choices?.[0]?.message || {};
+  // `reasoning` is the model thinking out loud; it is not the reply.
   const text = msg.content || '';
   const toolUses = (msg.tool_calls || []).map((c) => {
     let input = {};
@@ -316,7 +317,16 @@ async function describe(res, cfg) {
   if (res.status === 401 || res.status === 403) {
     return new Error(`${cfg.def.label} rejected the API key. Check it in Settings.`);
   }
-  return new Error(`${cfg.def.label} ${res.status}: ${detail.slice(0, 300)}`);
+  let msg = detail.slice(0, 300);
+  try {
+    const j = JSON.parse(detail);
+    msg = j.error?.message || j.message || msg;
+    // A wrong or retired model id is the most common setup failure; say so.
+    if (/model/i.test(msg) && /not found|does not exist|decommission|invalid/i.test(msg)) {
+      msg += ' — open Settings → Connection → Load models and pick one that exists.';
+    }
+  } catch { /* leave the raw text */ }
+  return new Error(`${cfg.def.label} ${res.status}: ${msg}`);
 }
 
 /** Ask the provider which models the key can actually use. */
@@ -339,12 +349,20 @@ export async function listModels() {
     .sort();
 }
 
-/** Quick credential check for Settings. */
+/**
+ * Credential check.
+ *
+ * Deliberately permissive. Reasoning models (Groq's gpt-oss family among
+ * them) spend part of their token budget thinking before they emit anything
+ * visible, so a tight budget or a check for one exact word reports a perfectly
+ * good key as broken. callLLM throws on any non-2xx, so reaching the end here
+ * already proves the key, the endpoint and the model id all work.
+ */
 export async function testConnection() {
   const res = await callLLM({
     tier: 'utility',
-    maxTokens: 16,
+    maxTokens: 300,
     messages: [{ role: 'user', content: 'Reply with the single word: ok' }],
   });
-  return (res.text || '').trim().toLowerCase().includes('ok');
+  return { ok: true, sample: (res.text || '').trim().slice(0, 60) };
 }
