@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>Orbit</title>
+<meta name="description" content="A private AI companion that remembers your life, your people and your goals.">
+<meta name="theme-color" content="#070d16">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/favicon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Orbit">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+
+<div id="boot" class="boot">
+  <div class="boot-glow"></div>
+  <p class="boot-text">Waking up…</p>
+</div>
+
+<!-- ===================== SETUP ===================== -->
+<section id="setup" class="setup" hidden>
+  <div class="setup-inner">
+    <div class="setup-char" id="setupChar"></div>
+    <p class="setup-eyebrow">You have been matched with</p>
+    <h1 class="setup-title" id="matchName">Vesper</h1>
+    <p class="setup-sub" id="matchSpecies">a lantern-drifter from the quiet side of a gas giant</p>
+    <button id="reroll" class="btn btn-ghost btn-sm reroll">Meet someone else</button>
+
+    <details class="tweak">
+      <summary>Change their name or look</summary>
+      <div class="field">
+        <label for="setupName">Name</label>
+        <input id="setupName" type="text" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Form</label>
+        <div class="form-picker" id="setupForms"></div>
+      </div>
+      <div class="field">
+        <label for="setupHue">Colour</label>
+        <input id="setupHue" type="range" min="0" max="360" value="188" class="hue-slider">
+      </div>
+    </details>
+
+    <div class="field">
+      <label>Which brain should it use?</label>
+      <div class="provider-picker" id="setupProviders"></div>
+    </div>
+
+    <div class="field">
+      <label for="setupKey">API key</label>
+      <input id="setupKey" type="password" placeholder="paste your key" autocomplete="off" spellcheck="false">
+      <p class="hint" id="setupKeyHint"></p>
+    </div>
+
+    <button id="setupGo" class="btn btn-primary btn-lg">Begin</button>
+    <p id="setupErr" class="err" hidden></p>
+    <p class="hint center">Everything you tell it stays in this browser. Nothing is uploaded except the context of each message to Claude.</p>
+  </div>
+</section>
+
+<!-- ===================== APP ===================== -->
+<main id="app" class="app" hidden>
+
+  <!-- ---------- TALK ---------- -->
+  <section class="view" id="view-talk">
+    <div class="stage">
+      <div class="char-mount" id="charMount"></div>
+      <div class="stage-meta">
+        <span class="char-name" id="charName">Vesper</span>
+        <span class="char-state" id="charStateLabel">here</span>
+      </div>
+    </div>
+
+    <div class="transcript" id="transcript"></div>
+
+    <div class="composer">
+      <div class="composer-row">
+        <button id="micBtn" class="mic" aria-label="Hold to talk">
+          <svg viewBox="0 0 24 24" class="icon"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5V6a3.5 3.5 0 1 0-7 0v5.5A3.5 3.5 0 0 0 12 15Z"/><path d="M18 11.5a6 6 0 0 1-12 0M12 17.5V21M8.5 21h7"/></svg>
+        </button>
+        <input id="textInput" class="text-input" type="text" placeholder="Say something…" autocomplete="off">
+        <button id="sendBtn" class="send" aria-label="Send">
+          <svg viewBox="0 0 24 24" class="icon"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+      <div class="composer-aux">
+        <button id="wakeToggle" class="chip" aria-pressed="false">
+          <span class="dot"></span><span id="wakeLabel">Wake word off</span>
+        </button>
+        <button id="speakToggle" class="chip" aria-pressed="true">
+          <span id="speakLabel">Voice on</span>
+        </button>
+        <span class="partial" id="partial"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------- TODAY ---------- -->
+  <section class="view" id="view-today" hidden>
+    <header class="vhead"><h2>Today</h2><span class="vdate" id="todayDate"></span></header>
+    <div class="scroll" id="todayScroll">
+      <div id="cards" class="cards"></div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Tasks</h3>
+          <button class="btn btn-ghost btn-sm" id="addTaskBtn">Add</button>
+        </div>
+        <div id="taskList" class="list"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Habits</h3>
+          <button class="btn btn-ghost btn-sm" id="addHabitBtn">Add</button>
+        </div>
+        <div id="habitList" class="list"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Goals</h3>
+          <button class="btn btn-ghost btn-sm" id="addGoalBtn">Add</button>
+        </div>
+        <div id="goalList" class="list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------- PEOPLE ---------- -->
+  <section class="view" id="view-people" hidden>
+    <header class="vhead">
+      <h2>People</h2>
+      <div class="seg" id="peopleSeg">
+        <button data-mode="people" class="on">Relationships</button>
+        <button data-mode="pipeline">Pipeline</button>
+      </div>
+    </header>
+    <div class="scroll" id="peopleScroll">
+      <div class="search-row">
+        <input id="peopleSearch" class="text-input flat" type="text" placeholder="Search…" autocomplete="off">
+        <button class="btn btn-ghost btn-sm" id="addPersonBtn">Add</button>
+      </div>
+      <div id="peopleList" class="list"></div>
+      <div id="pipelineList" class="list" hidden></div>
+    </div>
+  </section>
+
+  <!-- ---------- JOURNAL ---------- -->
+  <section class="view" id="view-journal" hidden>
+    <header class="vhead">
+      <h2>Journal</h2>
+      <button class="btn btn-ghost btn-sm" id="writeJournalBtn">Write today</button>
+    </header>
+    <div class="scroll" id="journalScroll">
+      <div id="insightList" class="insights"></div>
+      <div id="journalList"></div>
+    </div>
+  </section>
+
+  <!-- ---------- SETTINGS ---------- -->
+  <section class="view" id="view-you" hidden>
+    <header class="vhead"><h2>Your companion</h2></header>
+    <div class="scroll" id="youScroll">
+
+      <div class="panel">
+        <h3>Who they are</h3>
+        <div class="field"><label for="sName">Name</label><input id="sName" type="text"></div>
+        <div class="field"><label for="sSpecies">What they are</label><input id="sSpecies" type="text"></div>
+        <div class="field"><label>Form</label><div class="form-picker" id="sForms"></div></div>
+        <div class="field two">
+          <div><label for="sHue">Body colour</label><input id="sHue" type="range" min="0" max="360" class="hue-slider"></div>
+          <div><label for="sAccent">Glow colour</label><input id="sAccent" type="range" min="0" max="360" class="hue-slider"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>How they behave</h3>
+        <p class="hint">Only the extremes change behaviour — a dial in the middle is deliberately left out of the prompt.</p>
+        <div id="traitDials"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Their story</h3>
+        <p class="hint">The voice bible. This is the single biggest lever on personality — rewrite it freely.</p>
+        <textarea id="sLore" rows="7"></textarea>
+        <h3 class="mt">Hard rules</h3>
+        <p class="hint">Applied on every turn and never overridden by the dials above.</p>
+        <textarea id="sGuardrails" rows="6"></textarea>
+      </div>
+
+      <div class="panel">
+        <h3>Voice</h3>
+        <div class="field"><label for="sVoice">Speaking voice</label><select id="sVoice"></select></div>
+        <div class="field two">
+          <div><label for="sRate">Rate</label><input id="sRate" type="range" min="0.6" max="1.6" step="0.05"></div>
+          <div><label for="sPitch">Pitch</label><input id="sPitch" type="range" min="0.5" max="1.8" step="0.05"></div>
+        </div>
+        <div class="field"><label for="sWake">Wake word</label><input id="sWake" type="text" placeholder="hey vesper"></div>
+        <button class="btn btn-ghost btn-sm" id="testVoiceBtn">Test voice</button>
+      </div>
+
+      <div class="panel">
+        <h3>Rituals</h3>
+        <label class="toggle"><input type="checkbox" id="enMorning"><span>Morning intention</span></label>
+        <label class="toggle"><input type="checkbox" id="enEvening"><span>Evening reflection</span></label>
+        <button class="btn btn-ghost btn-sm" id="notifBtn">Enable notifications</button>
+        <p class="hint" id="notifHint"></p>
+      </div>
+
+      <div class="panel">
+        <h3>Memory</h3>
+        <p class="hint"><span id="memCount">0</span> memories, <span id="memCore">0</span> pinned as always-known.</p>
+        <div class="btn-row">
+          <button class="btn btn-ghost btn-sm" id="consolidateBtn">Consolidate now</button>
+          <button class="btn btn-ghost btn-sm" id="insightBtn">Find patterns</button>
+          <button class="btn btn-ghost btn-sm" id="browseMemBtn">Browse</button>
+        </div>
+        <div id="memBrowser" class="list" hidden></div>
+      </div>
+
+      <div class="panel">
+        <h3>Connection</h3>
+        <div class="field">
+          <label for="sProvider">Provider</label>
+          <select id="sProvider"></select>
+          <p class="hint" id="sProviderHint"></p>
+        </div>
+        <div class="field">
+          <label for="sKey">API key</label>
+          <input id="sKey" type="password" placeholder="paste your key" autocomplete="off">
+          <p class="hint" id="sKeyHint"></p>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-ghost btn-sm" id="testKeyBtn">Test connection</button>
+          <button class="btn btn-ghost btn-sm" id="loadModelsBtn">Load models</button>
+        </div>
+        <p class="hint" id="keyStatus"></p>
+
+        <h3 class="mt">Models</h3>
+        <p class="hint">Three tiers. The cheap one does routing, memory extraction and journalling; the main one talks to you; the deep one handles crises and your first days together.</p>
+        <datalist id="modelList"></datalist>
+        <div class="field"><label for="mUtility">Utility</label><input id="mUtility" type="text" list="modelList" autocomplete="off"></div>
+        <div class="field"><label for="mMain">Main</label><input id="mMain" type="text" list="modelList" autocomplete="off"></div>
+        <div class="field"><label for="mDeep">Deep</label><input id="mDeep" type="text" list="modelList" autocomplete="off"></div>
+
+        <h3 class="mt">Proxy <span class="opt">optional</span></h3>
+        <div class="field"><input id="sProxy" type="text" placeholder="https://…/api/chat">
+          <p class="hint">If you put a serverless function in front of the API, set it here and your key leaves this device entirely.</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Latency</h3>
+        <p class="hint">Measured per stage, because response time drifting upward is the thing you notice without noticing.</p>
+        <div id="latencyBox" class="latency"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Your data</h3>
+        <p class="hint">All of it lives in this browser. Export it; nobody else has a copy.</p>
+        <div class="btn-row">
+          <button class="btn btn-ghost btn-sm" id="exportBtn">Export JSON</button>
+          <button class="btn btn-ghost btn-sm" id="importBtn">Import</button>
+          <button class="btn btn-danger btn-sm" id="wipeBtn">Erase everything</button>
+        </div>
+        <input type="file" id="importFile" accept="application/json" hidden>
+        <p class="hint" id="usageHint"></p>
+      </div>
+
+      <p class="hint center small">Orbit · <span id="verLabel"></span> · yours to change</p>
+    </div>
+  </section>
+
+  <!-- ---------- TAB BAR ---------- -->
+  <nav class="tabs" id="tabs">
+    <button data-view="talk" class="on">
+      <svg viewBox="0 0 24 24" class="icon"><path d="M12 3a9 9 0 0 1 9 9 9 9 0 0 1-9 9H3l2.2-3.3A9 9 0 0 1 12 3Z"/></svg>
+      <span>Talk</span>
+    </button>
+    <button data-view="today">
+      <svg viewBox="0 0 24 24" class="icon"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      <span>Today</span>
+    </button>
+    <button data-view="people">
+      <svg viewBox="0 0 24 24" class="icon"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 11.2A3 3 0 0 0 16 5.3"/><path d="M18 20c0-2.6-1-4.4-2.6-5.2"/></svg>
+      <span>People</span>
+    </button>
+    <button data-view="journal">
+      <svg viewBox="0 0 24 24" class="icon"><path d="M6 4h10a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M9 9h6M9 13h6"/></svg>
+      <span>Journal</span>
+    </button>
+    <button data-view="you">
+      <svg viewBox="0 0 24 24" class="icon"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/></svg>
+      <span>You</span>
+    </button>
+  </nav>
+</main>
+
+<!-- ===================== MODAL ===================== -->
+<div id="modal" class="modal" hidden>
+  <div class="modal-card">
+    <h3 id="modalTitle"></h3>
+    <div id="modalBody"></div>
+    <div class="btn-row end">
+      <button class="btn btn-ghost" id="modalCancel">Cancel</button>
+      <button class="btn btn-primary" id="modalOk">Save</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>
